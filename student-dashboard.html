@@ -6,18 +6,189 @@
     const response = await fetch("http://localhost:5000/students");
     const data = await response.json();
 
-    let html = "<table border='1'><tr><th>ID</th><th>Name</th><th>Subject</th><th>Marks</th></tr>";
+    let html = "<table border='1' cellspacing='0' cellpadding='5'>";
+    html += "<tr><th>ID</th><th>Name</th><th>Subjects & Marks</th></tr>";
+
     data.forEach(s => {
+      // oka student ki subjects array ni loop cheddam
+      let subjectsHtml = "<table border='1' cellspacing='0' cellpadding='3'>";
+      subjectsHtml += "<tr><th>Subject</th><th>Marks</th></tr>";
+
+      s.subjects.forEach(sub => {
+        subjectsHtml += `<tr>
+                           <td>${sub.name}</td>
+                           <td>${sub.marks}</td>
+                         </tr>`;
+      });
+
+      subjectsHtml += "</table>";
+
       html += `<tr>
                  <td>${s.id}</td>
                  <td>${s.name}</td>
-                 <td>${s.subject}</td>
-                 <td>${s.marks}</td>
+                 <td>${subjectsHtml}</td>
                </tr>`;
     });
+
     html += "</table>";
 
     document.getElementById("studentData").innerHTML = html;
   }
+
   loadStudents();
+  
 </script>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Dashboard</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; display: flex; height: 100vh; background: #eef4ff; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 220px;
+      background: #1e3a8a;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 0;
+    }
+    .sidebar h2 {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    .sidebar a {
+      display: flex;
+      align-items: center;
+      padding: 12px 20px;
+      color: white;
+      text-decoration: none;
+      transition: background 0.3s;
+    }
+    .sidebar a:hover {
+      background: #2563eb;
+    }
+    .sidebar a i {
+      margin-right: 10px;
+    }
+
+    /* Main content */
+    .main {
+      flex: 1;
+      padding: 20px;
+      overflow-y: auto;
+    }
+    table {
+      margin: 20px auto;
+      border-collapse: collapse;
+      width: 90%;
+      background: white;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 10px;
+      text-align: left;
+    }
+    th {
+      background-color: #2563eb;
+      color: white;
+    }
+    .chart-container {
+      width: 90%;
+      margin: 40px auto;
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <h2>📘 CT Dashboard</h2>
+    <a href="#"><i class="fa-solid fa-table"></i> Dashboard</a>
+    <a href="#"><i class="fa-solid fa-chart-line"></i> Graph</a>
+    <a href="#"><i class="fa-solid fa-user"></i> Profile</a>
+    <a href="#"><i class="fa-solid fa-gear"></i> Settings</a>
+    <a href="#"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main">
+    <h2>📊 Student Dashboard</h2>
+
+    <!-- Table -->
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Subjects (Marks)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>249000</td><td>SHIVA</td><td>JAVA: 89, DBMS: 90, DSA: 90, DAA: 75, ENGLISH: 65</td></tr>
+        <tr><td>249001</td><td>TAYAR</td><td>JAVA: 89, DBMS: 67, DSA: 78, DAA: 90, ENGLISH: 80</td></tr>
+        <tr><td>240092</td><td>PHANI</td><td>JAVA: 96, DBMS: 90, DSA: 78, DAA: 100, ENGLISH: 67</td></tr>
+        <tr><td>249003</td><td>MOHANA</td><td>JAVA: 78, DBMS: 100, DSA: 89, DAA: 90, ENGLISH: 78</td></tr>
+      </tbody>
+    </table>
+
+    <!-- Graph -->
+    <div class="chart-container">
+      <h3>Student Marks Comparison</h3>
+      <canvas id="marksChart"></canvas>
+    </div>
+  </div>
+
+  <script>
+    // Student data
+    const students = [
+      { name: "SHIVA", marks: { JAVA: 89, DBMS: 90, DSA: 90, DAA: 75, ENGLISH: 65 } },
+      { name: "TAYAR", marks: { JAVA: 89, DBMS: 67, DSA: 78, DAA: 90, ENGLISH: 80 } },
+      { name: "PHANI", marks: { JAVA: 96, DBMS: 90, DSA: 78, DAA: 100, ENGLISH: 67 } },
+      { name: "MOHANA", marks: { JAVA: 78, DBMS: 100, DSA: 89, DAA: 90, ENGLISH: 78 } }
+    ];
+
+    const subjects = ["JAVA", "DBMS", "DSA", "DAA", "ENGLISH"];
+
+    const data = {
+      labels: subjects,
+      datasets: students.map((s, i) => ({
+        label: s.name,
+        data: subjects.map(sub => s.marks[sub]),
+        borderColor: `hsl(${i * 90}, 70%, 50%)`,
+        backgroundColor: `hsla(${i * 90}, 70%, 50%, 0.5)`,
+        fill: true,
+        tension: 0.3,
+      }))
+    };
+
+    new Chart(document.getElementById("marksChart"), {
+      type: "line", // try "bar" also
+      data,
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { position: "bottom" },
+          title: { display: true, text: "Student Performance Graph" }
+        },
+        scales: {
+          y: { beginAtZero: true, max: 100 }
+        }
+      }
+    });
+  </script>
+</body>
+</html>
+
+

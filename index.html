@@ -1,14 +1,243 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>Student Learning Outcomes - Login</title>
+  <meta charset="utf-8" />
+  <title>Student Learning Outcomes System</title>
   <link rel="stylesheet" href="style.css">
+  <style>
+    body { font-family: Arial, sans-serif; background: #2dc7b5; padding: 30px; }
+    .container { background: #d83d3d; padding: 20px; border-radius: 12px; width: 420px; margin: auto; box-shadow: 0 6px 18px rgba(229, 223, 225, 0.867); }
+    .hidden { display: none; }
+    .subject-row { display:flex; gap:8px; margin-bottom:8px; align-items:center; }
+    .subject-row input { padding:8px; border-radius:6px; border:1px solid #ccc; }
+    .subject-row button.remove { background:#96da9f; color:#000; border:none; padding:6px 8px; border-radius:6px; cursor:pointer;}
+    button { background:#2ecc71; color:#fff; border:none; padding:10px 14px; border-radius:8px; cursor:pointer; margin:6px 4px; }
+    button.secondary { background:#3498db; }
+    button.ghost { background:#1a9199; }
+    #teacherMsg { margin-top:10px; min-height:20px; color: #fff; font-weight:bold; }
+    table { width:100%; border-collapse:collapse; margin-top:12px; }
+    th, td { border:1px solid #ddd; padding:8px; text-align:left; font-size:14px; background:white; }
+    th { background:#f0f6fb; }
+  </style>
 </head>
 <body>
-  <div class="container">
-    <h2>Welcome to Student Learning Outcomes System</h2>
-    <button onclick="window.location.href='admin.html'">Login as Teacher</button>
-    <button onclick="window.location.href='student.html'">Login as Student</button>
+  <!-- LOGIN -->
+  <div class="container" id="loginPage">
+    <h2 style="text-align:center">Welcome to SLO System</h2>
+    <div style="text-align:center; margin-top:14px;">
+      <button onclick="showTeacher()">Login as Teacher</button>
+      <button class="secondary" onclick="showStudent()">Login as Student</button>
+    </div>
   </div>
+
+  <!-- TEACHER -->
+  <div class="container hidden" id="teacherDashboard">
+    <h2 style="text-align:center">Teacher Dashboard</h2>
+
+    <form id="studentForm">
+      <input id="id" placeholder="Student ID" required style="width:90%; margin-bottom:8px; padding:10px; border-radius:6px;"/>
+      <input id="name" placeholder="Student Name" required style="width:90%; margin-bottom:8px; padding:10px; border-radius:6px;"/>
+
+      <div id="subjectsContainer"></div>
+
+      <div style="text-align:center; margin-top:8px;">
+        <button type="button" id="addSubjectBtn" class="secondary">+ Add Subject</button>
+      </div>
+
+      <div style="text-align:center; margin-top:14px;">
+        <button type="submit">Save Student</button>
+        <button type="button" class="ghost" id="resetBtn">Reset</button>
+      </div>
+    </form>
+
+    <p id="teacherMsg"></p>
+    <div style="text-align:center; margin-top:8px;">
+      <button onclick="goBack()">⬅ Back to Login</button>
+    </div>
+  </div>
+
+  <!-- STUDENT VIEW -->
+  <div class="container hidden" id="studentDashboard">
+    <h2 style="text-align:center">Student Dashboard</h2>
+    <div id="studentData">Loading student data...</div>
+    <div style="text-align:center; margin-top:8px;">
+      <button onclick="goBack()">⬅ Back to Login</button>
+    </div>
+  </div>
+
+<script>
+  function hideAll() {
+    document.getElementById('loginPage').classList.add('hidden');
+    document.getElementById('teacherDashboard').classList.add('hidden');
+    document.getElementById('studentDashboard').classList.add('hidden');
+  }
+
+  function showTeacher() {
+    hideAll();
+    document.getElementById('teacherDashboard').classList.remove('hidden');
+    resetFormToSingleSubject();
+    document.getElementById('teacherMsg').innerText = '';
+  }
+
+  function showStudent() {
+    hideAll();
+    document.getElementById('studentDashboard').classList.remove('hidden');
+    loadStudents();
+  }
+
+  function goBack() {
+    hideAll();
+    document.getElementById('loginPage').classList.remove('hidden');
+  }
+
+  // ------- SUBJECT ROWS -------
+  const subjectsContainer = document.getElementById('subjectsContainer');
+  document.getElementById('addSubjectBtn').addEventListener('click', addSubjectRow);
+
+  function createSubjectRow(subjectVal = '', marksVal = '') {
+    const row = document.createElement('div');
+    row.className = 'subject-row';
+
+    row.innerHTML = `
+      <input type="text" class="subject" placeholder="Subject" value="${subjectVal}" style="flex:1;">
+      <input type="number" class="marks" placeholder="Marks" value="${marksVal}" style="width:90px;">
+      <button type="button" class="remove">x</button>
+    `;
+
+    row.querySelector('.remove').onclick = () => row.remove();
+    return row;
+  }
+
+  function addSubjectRow() {
+    subjectsContainer.appendChild(createSubjectRow());
+  }
+
+  function resetFormToSingleSubject() {
+    document.getElementById('studentForm').reset();
+    subjectsContainer.innerHTML = '';
+    addSubjectRow();
+  }
+
+  resetFormToSingleSubject();
+
+  // ------- SAVE / UPDATE STUDENT -------
+  document.getElementById('studentForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('teacherMsg');
+    msg.innerText = "Saving...";
+
+    const id = document.getElementById('id').value.trim();
+    const name = document.getElementById('name').value.trim();
+
+    const rows = [...document.querySelectorAll('.subject-row')];
+    const subjects = rows.map(r => ({
+      subject: r.querySelector('.subject').value.trim(),
+      marks: Number(r.querySelector('.marks').value.trim())
+    })).filter(s => s.subject !== "");
+
+    if (subjects.length === 0) {
+      msg.innerText = "Add at least one subject.";
+      return;
+    }
+
+    const baseUrl = "http://localhost:5000/students";
+
+    try {
+      const checkRes = await fetch(`${baseUrl}/${encodeURIComponent(id)}`);
+
+      if (checkRes.ok) {
+        // UPDATE
+        const existing = await checkRes.json();
+        existing.subjects = existing.subjects || [];
+
+        subjects.forEach(s => {
+          const found = existing.subjects.find(x => x.subject.toLowerCase() === s.subject.toLowerCase());
+          if (found) found.marks = s.marks;
+          else existing.subjects.push(s);
+        });
+
+        const putRes = await fetch(`${baseUrl}/${encodeURIComponent(id)}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(existing)
+        });
+
+        if (putRes.ok) {
+          msg.innerText = `✅ Updated ${existing.name} (${id})`;
+          resetFormToSingleSubject();
+        } else {
+          msg.innerText = "❌ Failed to update student.";
+        }
+
+      } else {
+        // CREATE NEW
+        const newStudent = { id, name, subjects };
+
+        const postRes = await fetch(baseUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(newStudent)
+        });
+
+        if (postRes.ok || postRes.status === 201) {
+          msg.innerText = `🆕 New student ${name} created.`;
+          resetFormToSingleSubject();
+        } else {
+          msg.innerText = "❌ Failed to create student.";
+        }
+      }
+    } catch (err) {
+      msg.innerText = "⚠ Backend not running. Start server.";
+      console.error(err);
+    }
+  });
+
+  document.getElementById('resetBtn').onclick = () => {
+    resetFormToSingleSubject();
+    document.getElementById('teacherMsg').innerText = '';
+  };
+
+  // ------- LOAD STUDENTS -------
+  async function loadStudents() {
+    const container = document.getElementById('studentData');
+    container.innerHTML = "Loading...";
+
+    try {
+      const res = await fetch("http://localhost:5000/students");
+      if (!res.ok) throw new Error();
+
+      const data = await res.json();
+      if (!data.length) {
+        container.innerHTML = "<p>No students yet.</p>";
+        return;
+      }
+
+      let html = `
+        <table>
+          <thead><tr><th>ID</th><th>Name</th><th>Subjects</th></tr></thead>
+          <tbody>
+      `;
+
+      data.forEach(s => {
+        const subjects = (s.subjects || [])
+          .map(x => `${x.subject}: ${x.marks}`)
+          .join("<br>");
+
+        html += `
+          <tr>
+            <td>${s.id}</td>
+            <td>${s.name}</td>
+            <td>${subjects}</td>
+          </tr>`;
+      });
+
+      html += "</tbody></table>";
+      container.innerHTML = html;
+
+    } catch {
+      container.innerHTML = "<p style='color:yellow'>Backend not running.</p>";
+    }
+  }
+</script>
 </body>
 </html>
