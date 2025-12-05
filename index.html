@@ -4,9 +4,13 @@
   <meta charset="utf-8" />
   <title>Student Learning Outcomes System</title>
   <link rel="stylesheet" href="style.css">
+
+  <!-- Chart.js for graph -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
   <style>
-    body { font-family: Arial, sans-serif; background: #2dc7b5; padding: 30px; }
-    .container { background: #d83d3d; padding: 20px; border-radius: 12px; width: 420px; margin: auto; box-shadow: 0 6px 18px rgba(229, 223, 225, 0.867); }
+    body { font-family: Arial, sans-serif; background: #b1d3cf; padding: 30px; }
+    .container { background: #e24fbbe4; padding: 20px; border-radius: 12px; width: 420px; margin: auto; box-shadow: 0 6px 18px rgba(229, 223, 225, 0.867); }
     .hidden { display: none; }
     .subject-row { display:flex; gap:8px; margin-bottom:8px; align-items:center; }
     .subject-row input { padding:8px; border-radius:6px; border:1px solid #ccc; }
@@ -59,7 +63,19 @@
   <!-- STUDENT VIEW -->
   <div class="container hidden" id="studentDashboard">
     <h2 style="text-align:center">Student Dashboard</h2>
+
     <div id="studentData">Loading student data...</div>
+
+    <!-- Graph Button -->
+    <div style="text-align:center; margin-top:14px;">
+      <button id="graphBtn">📊 View Graph</button>
+    </div>
+
+    <!-- Graph Container -->
+    <div id="graphContainer" class="hidden" style="margin-top:20px;">
+      <canvas id="marksChart"></canvas>
+    </div>
+
     <div style="text-align:center; margin-top:8px;">
       <button onclick="goBack()">⬅ Back to Login</button>
     </div>
@@ -237,6 +253,49 @@
     } catch {
       container.innerHTML = "<p style='color:yellow'>Backend not running.</p>";
     }
+  }
+
+
+  // ------- GRAPH BUTTON + GRAPH -------
+  let chartInstance = null;
+
+  document.getElementById("graphBtn").onclick = async function () {
+    const graphDiv = document.getElementById("graphContainer");
+
+    if (graphDiv.classList.contains("hidden")) {
+      graphDiv.classList.remove("hidden");
+      this.innerText = "❌ Hide Graph";
+      loadGraph();
+    } else {
+      graphDiv.classList.add("hidden");
+      this.innerText = "📊 View Graph";
+    }
+  };
+
+  async function loadGraph() {
+    const res = await fetch("http://localhost:5000/students");
+    const data = await res.json();
+
+    // taking first student for graph (same as your previous design)
+    const subjects = data[0].subjects.map(s => s.subject);
+    const marks = data[0].subjects.map(s => s.marks);
+
+    const ctx = document.getElementById("marksChart").getContext("2d");
+
+    if (chartInstance) chartInstance.destroy();
+
+    chartInstance = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: subjects,
+        datasets: [
+          {
+            label: "Marks",
+            data: marks
+          }
+        ]
+      }
+    });
   }
 </script>
 </body>
